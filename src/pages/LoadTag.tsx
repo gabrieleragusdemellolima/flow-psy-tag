@@ -45,7 +45,7 @@ export default function LoadTag() {
     } catch {}
   }, []);
 
-  const nfc = useNfcBridge(handleTagRead, false);
+  const nfc = useNfcBridge(handleTagRead);
 
   useEffect(() => { if (user) fetchTags(); }, [user, fetchTags]);
 
@@ -174,9 +174,9 @@ export default function LoadTag() {
                   </div>
                 </div>
                 <ol className="space-y-1 pl-5 text-xs text-muted-foreground list-decimal">
-                  <li>Verifique se o servidor NFC Bridge está rodando na porta 8888</li>
-                  <li>Execute o script nfc-bridge antes de conectar</li>
-                  <li>Certifique-se que o leitor ACR122U está conectado ao PC</li>
+                  <li>Reinicie o computador ou procure &quot;Ponte NFC PsyTAG&quot; no menu Iniciar e abra</li>
+                  <li>Se o navegador pedir acesso a apps e serviços deste dispositivo, clique em Permitir</li>
+                  <li>Se a ponte estiver aberta e o erro continuar, avise o suporte</li>
                 </ol>
               </div>
             )}
@@ -264,9 +264,9 @@ export default function LoadTag() {
                   </div>
                 </div>
                 <ol className="space-y-1 pl-5 text-xs text-muted-foreground list-decimal">
-                  <li>Verifique se o servidor NFC Bridge está rodando na porta 8888</li>
-                  <li>Execute o script nfc-bridge antes de conectar</li>
-                  <li>Certifique-se que o leitor ACR122U está conectado ao PC</li>
+                  <li>Reinicie o computador ou procure &quot;Ponte NFC PsyTAG&quot; no menu Iniciar e abra</li>
+                  <li>Se o navegador pedir acesso a apps e serviços deste dispositivo, clique em Permitir</li>
+                  <li>Se a ponte estiver aberta e o erro continuar, avise o suporte</li>
                 </ol>
               </div>
             )}

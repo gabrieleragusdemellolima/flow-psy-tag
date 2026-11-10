@@ -34,7 +34,7 @@ export default function RegisterTag() {
     toast.success(`Tag lida: ${uid}`);
   }, []);
 
-  const nfc = useNfcBridge(handleTagRead, false);
+  const nfc = useNfcBridge(handleTagRead);
 
   const fetchList = async () => {
     const { data } = await supabase
