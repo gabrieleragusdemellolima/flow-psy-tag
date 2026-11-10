@@ -34,7 +34,7 @@ export default function RegisterTag() {
     toast.success(`Tag lida: ${uid}`);
   }, []);
 
-  const nfc = useNfcBridge(handleTagRead, undefined, false);
+  const nfc = useNfcBridge(handleTagRead, false);
 
   const fetchList = async () => {
     const { data } = await supabase
@@ -142,7 +142,7 @@ export default function RegisterTag() {
           <div className="min-w-0">
             <p className="text-sm font-medium text-foreground">NFC Bridge</p>
             <p className="text-xs text-muted-foreground">
-              {nfc.connected ? '🟢 Conectado — encoste a tag no leitor' : 'Desconectado — você pode digitar o número da tag'}
+              {!nfc.connected ? 'Desconectado — você pode digitar o número da tag' : nfc.readerName ? '🟢 Conectado — encoste a tag no leitor' : '🟡 Ponte ok — leitor NFC não encontrado (pode digitar o número da tag)'}
             </p>
           </div>
         </div>

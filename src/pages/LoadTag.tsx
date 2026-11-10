@@ -45,7 +45,7 @@ export default function LoadTag() {
     } catch {}
   }, []);
 
-  const nfc = useNfcBridge(handleTagRead, undefined, false);
+  const nfc = useNfcBridge(handleTagRead, false);
 
   useEffect(() => { if (user) fetchTags(); }, [user, fetchTags]);
 
@@ -148,7 +148,7 @@ export default function LoadTag() {
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-foreground">NFC Bridge</p>
                   <p className="text-xs text-muted-foreground">
-                    {nfc.connected ? '🟢 Conectado — aproxime a tag' : 'Desconectado'}
+                    {!nfc.connected ? 'Desconectado' : nfc.readerName ? '🟢 Conectado — aproxime a tag' : '🟡 Ponte ok — leitor NFC não encontrado'}
                   </p>
                 </div>
               </div>
@@ -187,7 +187,7 @@ export default function LoadTag() {
             onIdentify={setIdentifier}
             onClear={() => setIdentifier(null)}
             scanning={scanning}
-            readerConnected={nfc.connected}
+            readerConnected={nfc.connected && !!nfc.readerName}
           />
 
           <div className="card-surface p-6 text-center space-y-3">
@@ -238,7 +238,7 @@ export default function LoadTag() {
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-foreground">NFC Bridge</p>
                   <p className="text-xs text-muted-foreground">
-                    {nfc.connected ? '🟢 Conectado — aguardando tags' : 'Desconectado'}
+                    {!nfc.connected ? 'Desconectado' : nfc.readerName ? '🟢 Conectado — aguardando tags' : '🟡 Ponte ok — leitor NFC não encontrado'}
                   </p>
                 </div>
               </div>
@@ -279,7 +279,7 @@ export default function LoadTag() {
             onClear={() => setIdentifier(null)}
             tagBalance={existingTag?.balance}
             scanning={scanning}
-            readerConnected={nfc.connected}
+            readerConnected={nfc.connected && !!nfc.readerName}
           />
 
           {/* Amount */}

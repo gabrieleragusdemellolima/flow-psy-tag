@@ -54,7 +54,7 @@ export default function POS() {
     } catch {}
   }, [setActiveTag]);
 
-  const nfc = useNfcBridge(handleTagRead, undefined, false);
+  const nfc = useNfcBridge(handleTagRead, false);
 
   useEffect(() => { if (user) { fetchProducts(); fetchTags(); } }, [user]);
 
@@ -191,7 +191,7 @@ export default function POS() {
             <span className="flex items-center gap-2 min-w-0">
               {nfc.connected ? <Wifi className="text-primary shrink-0" size={18} /> : <WifiOff className="text-muted-foreground shrink-0" size={18} />}
               <span className="text-xs font-medium text-foreground truncate">
-                NFC Bridge — {nfc.connected ? '🟢 Conectado' : 'Desconectado'}
+                NFC Bridge — {!nfc.connected ? 'Desconectado' : nfc.readerName ? '🟢 Conectado' : '🟡 Ponte ok — leitor NFC não encontrado'}
               </span>
             </span>
             <ChevronDown size={16} className={`text-muted-foreground shrink-0 transition-transform ${showBridge ? 'rotate-180' : ''}`} />
@@ -232,7 +232,7 @@ export default function POS() {
           onIdentify={handleIdentify}
           onClear={() => { setIdentifier(null); setActiveTag(null); }}
           tagBalance={activeTag?.balance}
-          readerConnected={nfc.connected}
+          readerConnected={nfc.connected && !!nfc.readerName}
         />
 
 

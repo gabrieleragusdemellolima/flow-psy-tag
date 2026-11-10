@@ -1,43 +1,49 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 
+const BRIDGE_URL = 'ws://127.0.0.1:8888';
+
 export interface NfcBridgeState {
+  /** WebSocket com a ponte local está aberto */
   connected: boolean;
+  /** Nome do leitor plugado na máquina, ou null se nenhum leitor */
+  readerName: string | null;
   lastUid: string | null;
-  lastBalance: number | null;
   error: string | null;
 }
+
+/** Mensagens que a ponte envia (ver bridge/server.cjs) */
+type BridgeMessage =
+  | { event: 'status'; reader?: unknown }
+  | { event: 'card'; uid?: unknown }
+  | { event: 'card_removed' };
+
+/** UID ISO 14443-A: 4, 7 ou 10 bytes em hex. Qualquer outra coisa é descartada. */
+const UID_RE = /^(?:[0-9A-F]{8}|[0-9A-F]{14}|[0-9A-F]{20})$/;
 
 export interface NfcBridgeActions {
   connect: () => void;
   disconnect: () => void;
-  readBalance: () => void;
-  writeBalance: (value: number) => void;
-  readBlock: (block: number) => void;
-  writeBlock: (block: number, hexData: string) => void;
 }
 
 /**
- * Hook that connects to local NFC Bridge (Mifare Classic 1K)
- * running on ws://localhost:8888.
+ * Conecta à ponte NFC local (bridge/server.cjs) e avisa quando uma tag é lida.
+ * A ponte só lê o UID; o saldo fica no banco.
  */
 export function useNfcBridge(
-  onTagRead?: (uid: string, balance?: number | null) => void,
-  onResponse?: (data: any) => void,
+  onTagRead?: (uid: string) => void,
   autoConnect = false,
 ): NfcBridgeState & NfcBridgeActions {
   const [state, setState] = useState<NfcBridgeState>({
     connected: false,
+    readerName: null,
     lastUid: null,
-    lastBalance: null,
     error: null,
   });
 
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onTagReadRef = useRef(onTagRead);
-  const onResponseRef = useRef(onResponse);
   onTagReadRef.current = onTagRead;
-  onResponseRef.current = onResponse;
 
   const cleanup = useCallback(() => {
     if (reconnectTimer.current) {
@@ -54,92 +60,72 @@ export function useNfcBridge(
     }
   }, []);
 
-  const sendCommand = useCallback((cmd: Record<string, any>) => {
-    if (wsRef.current?.readyState === WebSocket.OPEN) {
-      wsRef.current.send(JSON.stringify(cmd));
-    }
-  }, []);
-
   const connect = useCallback(() => {
     cleanup();
     setState((s) => ({ ...s, error: null }));
 
+    let ws: WebSocket;
     try {
-      const ws = new WebSocket('ws://localhost:8888');
-
-      ws.onopen = () => {
-        setState((s) => ({ ...s, connected: true, error: null }));
-      };
-
-      ws.onmessage = (event) => {
-        try {
-          const data = JSON.parse(event.data);
-
-          // Tag detected (broadcast from server)
-          if (data.uid && !data.action) {
-            setState((s) => ({
-              ...s,
-              lastUid: data.uid,
-              lastBalance: data.balance ?? s.lastBalance,
-            }));
-            onTagReadRef.current?.(data.uid, data.balance);
-          }
-
-          // Command response
-          if (data.action) {
-            if (data.action === 'read_balance' || data.action === 'write_balance') {
-              setState((s) => ({ ...s, lastBalance: data.balance ?? s.lastBalance }));
-            }
-            onResponseRef.current?.(data);
-          }
-        } catch {
-          const uid = event.data?.toString().trim();
-          if (uid) {
-            setState((s) => ({ ...s, lastUid: uid }));
-            onTagReadRef.current?.(uid);
-          }
-        }
-      };
-
-      ws.onclose = () => {
-        setState((s) => ({ ...s, connected: false }));
-        reconnectTimer.current = setTimeout(() => {
-          if (wsRef.current === ws) connect();
-        }, 3000);
-      };
-
-      ws.onerror = () => {
-        setState((s) => ({
-          ...s,
-          connected: false,
-          error: 'Não foi possível conectar ao bridge NFC em localhost:8888',
-        }));
-      };
-
-      wsRef.current = ws;
+      ws = new WebSocket(BRIDGE_URL);
     } catch {
+      setState((s) => ({ ...s, connected: false, error: 'WebSocket não suportado ou bloqueado pelo navegador' }));
+      return;
+    }
+
+    ws.onopen = () => {
+      setState((s) => ({ ...s, connected: true, error: null }));
+    };
+
+    ws.onmessage = (event) => {
+      let data: BridgeMessage | null;
+      try {
+        data = JSON.parse(event.data) as BridgeMessage | null;
+      } catch {
+        return;
+      }
+      if (!data || typeof data !== 'object') return;
+
+      if (data.event === 'status') {
+        const readerName = typeof data.reader === 'string' ? data.reader.slice(0, 100) : null;
+        setState((s) => ({ ...s, readerName }));
+        return;
+      }
+
+      if (data.event === 'card' && typeof data.uid === 'string') {
+        const uid = data.uid.toUpperCase();
+        if (!UID_RE.test(uid)) return;
+        setState((s) => ({ ...s, lastUid: uid }));
+        onTagReadRef.current?.(uid);
+      }
+    };
+
+    ws.onclose = () => {
+      setState((s) => ({ ...s, connected: false, readerName: null }));
+      reconnectTimer.current = setTimeout(() => {
+        if (wsRef.current === ws) connect();
+      }, 3000);
+    };
+
+    ws.onerror = () => {
       setState((s) => ({
         ...s,
         connected: false,
-        error: 'WebSocket não suportado ou erro de conexão',
+        error: 'Não foi possível conectar à ponte NFC (127.0.0.1:8888). Ela está rodando nesta máquina?',
       }));
-    }
+    };
+
+    wsRef.current = ws;
   }, [cleanup]);
 
   const disconnect = useCallback(() => {
     cleanup();
-    setState({ connected: false, lastUid: null, lastBalance: null, error: null });
+    setState({ connected: false, readerName: null, lastUid: null, error: null });
   }, [cleanup]);
-
-  const readBalance = useCallback(() => sendCommand({ action: 'read_balance' }), [sendCommand]);
-  const writeBalance = useCallback((value: number) => sendCommand({ action: 'write_balance', value }), [sendCommand]);
-  const readBlock = useCallback((block: number) => sendCommand({ action: 'read', block }), [sendCommand]);
-  const writeBlock = useCallback((block: number, hexData: string) => sendCommand({ action: 'write', block, data: hexData }), [sendCommand]);
 
   useEffect(() => {
     if (autoConnect) connect();
     return cleanup;
   }, [autoConnect, connect, cleanup]);
 
-  return { ...state, connect, disconnect, readBalance, writeBalance, readBlock, writeBlock };
+  return { ...state, connect, disconnect };
 }
