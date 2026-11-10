@@ -262,7 +262,6 @@ function onReader(r) {
   });
 }
 
-startNfc();
 
 // Erros do nfc-pcsc ao falar com a tag (tag afastada no meio da leitura etc.).
 const READ_ERRORS = new Set(['GetUIDError', 'ConnectError', 'TransmitError']);
@@ -296,3 +295,6 @@ console.log(`
 `);
 
 process.on('SIGINT', () => process.exit(0));
+
+// Por último: as constantes acima (READ_ERRORS, READER_GONE) precisam estar definidas.
+startNfc();
