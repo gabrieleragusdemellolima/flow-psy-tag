@@ -116,7 +116,7 @@ export function useNfcBridge(
           setState((s) => ({ ...s, lastUid: null }));
           return;
         case 'read_error':
-          toast.warning('Não foi possível ler a pulseira. Aproxime de novo e segure um instante.', {
+          toast.warning('Não foi possível ler a tag. Aproxime de novo e segure um instante.', {
             id: 'nfc-read-error',
           });
           return;

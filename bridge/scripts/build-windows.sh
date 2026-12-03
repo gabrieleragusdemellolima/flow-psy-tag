@@ -149,7 +149,7 @@ crlf "LEIA-ME.txt" <<'EOF'
 PONTE NFC - PsyTAG
 ==================
 Faz o leitor ACR122U funcionar com o app PsyTAG no navegador.
-A ponte so LE o codigo da pulseira. Ela nao grava nada na pulseira.
+A ponte so LE o codigo da tag. Ela nao grava nada na tag.
 
 INSTALACAO (uma vez por computador)
 1. Conecte o leitor ACR122U na USB. Se o Windows nao reconhecer,
@@ -164,7 +164,7 @@ USO
 2. O painel "NFC Bridge" conecta sozinho.
 3. Na primeira vez, o navegador pergunta se o site pode "acessar outros
    aplicativos e servicos neste dispositivo". Clique em PERMITIR.
-4. O painel deve mostrar "Conectado". Encoste a pulseira no leitor.
+4. O painel deve mostrar "Conectado". Encoste a tag no leitor.
 
 PROBLEMAS
 - Painel "Desconectado" / "Ponte NFC nao esta respondendo": a janela da ponte
