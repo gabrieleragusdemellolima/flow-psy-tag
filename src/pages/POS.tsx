@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useStore, type Product } from '@/store/useStore';
 import { useAuth } from '@/hooks/useAuth';
 import { useOperator } from '@/hooks/useOperator';
@@ -25,7 +25,7 @@ const categories = [
 export default function POS() {
   const {
     products, cart, addToCart, removeFromCart, updateQuantity,
-    clearCart, cartTotal, tags, activeTag, setActiveTag,
+    clearCart, cartTotal, activeTag, setActiveTag,
     processPayment, processPaymentCustomer, fetchProducts, fetchTags,
   } = useStore();
   const { user, profile } = useAuth();
@@ -39,10 +39,25 @@ export default function POS() {
   const [showBridge, setShowBridge] = useState(false);
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
 
+  // Só a última leitura define a tag ativa: uma busca lenta de uma leitura antiga não pode sobrescrever a nova.
+  const lastTagCode = useRef<string | null>(null);
+
+  const resolveActiveTag = useCallback(async (tagCode: string) => {
+    lastTagCode.current = tagCode;
+    setActiveTag(null);
+    let tag = useStore.getState().tags.find((t) => t.tag_code === tagCode);
+    if (!tag) {
+      await useStore.getState().fetchTags();
+      tag = useStore.getState().tags.find((t) => t.tag_code === tagCode);
+    }
+    if (lastTagCode.current !== tagCode) return;
+    if (tag) setActiveTag(tag);
+    else toast.error(`Tag ${tagCode} não cadastrada`);
+  }, [setActiveTag]);
+
   const handleTagRead = useCallback((uid: string) => {
     setIdentifier({ type: 'tag', tagCode: uid });
-    const tag = useStore.getState().tags.find((t) => t.tag_code === uid);
-    if (tag) setActiveTag(tag);
+    void resolveActiveTag(uid);
     toast.success(`Tag detectada: ${uid}`);
     try {
       const ctx = new AudioContext();
@@ -52,9 +67,9 @@ export default function POS() {
       osc.frequency.value = 1200; gain.gain.value = 0.08;
       osc.start(); osc.stop(ctx.currentTime + 0.1);
     } catch {}
-  }, [setActiveTag]);
+  }, [resolveActiveTag]);
 
-  const nfc = useNfcBridge(handleTagRead, undefined, false);
+  const nfc = useNfcBridge(handleTagRead);
 
   useEffect(() => { if (user) { fetchProducts(); fetchTags(); } }, [user]);
 
@@ -62,16 +77,12 @@ export default function POS() {
   const filtered = filter === 'all' ? products : products.filter((p) => p.category === filter);
   const total = cartTotal();
 
-  const currentBalance = identifier?.type === 'tag'
-    ? (tags.find(t => t.tag_code === identifier.tagCode)?.balance || activeTag?.balance || 0)
-    : 0;
+  const tagMatches = identifier?.type === 'tag' && activeTag?.tag_code === identifier.tagCode;
+  const currentBalance = tagMatches && activeTag ? activeTag.balance : 0;
 
   const handleIdentify = (id: CustomerIdentifier) => {
     setIdentifier(id);
-    if (id.type === 'tag' && id.tagCode) {
-      const tag = tags.find(t => t.tag_code === id.tagCode);
-      if (tag) setActiveTag(tag);
-    }
+    if (id.type === 'tag' && id.tagCode) void resolveActiveTag(id.tagCode);
   };
 
   const handlePay = async () => {
@@ -88,7 +99,7 @@ export default function POS() {
     const tagCode = identifier.tagCode ?? null;
 
     let ok = false;
-    if (identifier.type === 'tag' && activeTag) {
+    if (identifier.type === 'tag' && tagMatches) {
       ok = await processPayment(user.id, operator?.name, operator?.number);
     }
 
@@ -191,7 +202,7 @@ export default function POS() {
             <span className="flex items-center gap-2 min-w-0">
               {nfc.connected ? <Wifi className="text-primary shrink-0" size={18} /> : <WifiOff className="text-muted-foreground shrink-0" size={18} />}
               <span className="text-xs font-medium text-foreground truncate">
-                NFC Bridge — {nfc.connected ? '🟢 Conectado' : 'Desconectado'}
+                NFC Bridge — {!nfc.connected ? 'Desconectado' : nfc.readerName ? '🟢 Conectado' : '🟡 Ponte ok — leitor NFC não encontrado'}
               </span>
             </span>
             <ChevronDown size={16} className={`text-muted-foreground shrink-0 transition-transform ${showBridge ? 'rotate-180' : ''}`} />
@@ -217,9 +228,9 @@ export default function POS() {
                     <p className="text-xs text-muted-foreground">{nfc.error}</p>
                   </div>
                   <ol className="space-y-1 pl-4 text-[11px] text-muted-foreground list-decimal">
-                    <li>Verifique se o servidor NFC Bridge está rodando na porta 8888</li>
-                    <li>Execute o script nfc-bridge antes de conectar</li>
-                    <li>Certifique-se que o leitor ACR122U está conectado ao PC</li>
+                    <li>Reinicie o computador ou procure &quot;Ponte NFC PsyTAG&quot; no menu Iniciar e abra</li>
+                    <li>Se o navegador pedir acesso a apps e serviços deste dispositivo, clique em Permitir</li>
+                    <li>Se a ponte estiver aberta e o erro continuar, avise o suporte</li>
                   </ol>
                 </div>
               )}
@@ -232,7 +243,7 @@ export default function POS() {
           onIdentify={handleIdentify}
           onClear={() => { setIdentifier(null); setActiveTag(null); }}
           tagBalance={activeTag?.balance}
-          readerConnected={nfc.connected}
+          readerConnected={nfc.connected && !!nfc.readerName}
         />
 
 

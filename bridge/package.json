@@ -1,0 +1,19 @@
+{
+  "name": "psytag-nfc-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Ponte local entre o leitor ACR122U (PC/SC) e o app PsyTAG no navegador",
+  "main": "server.cjs",
+  "scripts": {
+    "start": "node server.cjs",
+    "dev": "NFC_ALLOW_LOCALHOST=1 node server.cjs",
+    "test": "NFC_BRIDGE_PORT=${NFC_BRIDGE_PORT:-8888} node test-client.cjs"
+  },
+  "dependencies": {
+    "nfc-pcsc": "0.8.1",
+    "ws": "8.22.2"
+  },
+  "allowScripts": {
+    "@pokusew/pcsclite@0.6.0": true
+  }
+}

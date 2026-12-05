@@ -7,7 +7,7 @@ interface LeitorNFCProps {
 }
 
 export default function LeitorNFC({ onTagRead, autoConnect = true }: LeitorNFCProps) {
-  const { connected, lastUid, error, connect, disconnect } = useNfcBridge(onTagRead, undefined, autoConnect);
+  const { connected, readerName, lastUid, error, connect, disconnect } = useNfcBridge(onTagRead, autoConnect);
 
   return (
     <div className="card-surface p-4 space-y-3">
@@ -21,7 +21,7 @@ export default function LeitorNFC({ onTagRead, autoConnect = true }: LeitorNFCPr
           <div>
             <p className="text-sm font-medium text-foreground">NFC Bridge</p>
             <p className="text-xs text-muted-foreground">
-              {connected ? '🟢 Conectado' : '🔴 Desconectado'}
+              {!connected ? '🔴 Desconectado' : readerName ? '🟢 Conectado' : '🟡 Ponte ok — leitor NFC não encontrado'}
             </p>
           </div>
         </div>
